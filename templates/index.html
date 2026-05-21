@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ProteinIQ — Structure to Function Predictor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="brand">
+      <span class="brand-icon">⬡</span>
+      <span class="brand-name">ProteinIQ</span>
+      <span class="brand-version">v2.1</span>
+    </div>
+    <div class="nav-links">
+      <a href="#" onclick="showTab('input')" class="nav-link active" id="nav-input">Analyze</a>
+      <a href="#" onclick="showTab('history')" class="nav-link" id="nav-history">History</a>
+      <a href="#" class="nav-link">Docs</a>
+    </div>
+    <div class="nav-status">
+      <span class="status-dot"></span>
+      <span>System Online</span>
+    </div>
+  </div>
+</nav>
+
+<section class="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-content">
+    <div class="hero-badge">AI-Powered Bioinformatics</div>
+    <h1>Protein Structure<br><span class="grad">→ Function</span> Predictor</h1>
+    <p class="hero-sub">Upload a FASTA/PDB sequence and get instant predictions — protein family, active sites, ligand interactions, GO terms, and 3D structure visualization.</p>
+    <div class="hero-stats">
+      <div class="stat"><span class="stat-num">20+</span><span class="stat-lbl">Physicochemical Properties</span></div>
+      <div class="stat-div"></div>
+      <div class="stat"><span class="stat-num">10</span><span class="stat-lbl">Protein Family Classes</span></div>
+      <div class="stat-div"></div>
+      <div class="stat"><span class="stat-num">8+</span><span class="stat-lbl">Motif Patterns</span></div>
+    </div>
+  </div>
+</section>
+
+<main class="main">
+  <div id="tab-input">
+  <div class="panel-grid">
+    <div class="panel input-panel">
+      <div class="panel-header">
+        <h2>Input Sequence</h2>
+        <div class="panel-actions">
+          <button class="btn-ghost btn-sm" onclick="loadExample('fasta')">FASTA Example</button>
+          <button class="btn-ghost btn-sm" onclick="loadExample('pdb')">PDB Example</button>
+        </div>
+      </div>
+      <div class="input-tabs">
+        <button class="itab active" onclick="switchInput('paste', this)">Paste Sequence</button>
+        <button class="itab" onclick="switchInput('upload', this)">Upload File</button>
+      </div>
+      <div id="inp-paste">
+        <textarea id="seq-input" class="seq-textarea" placeholder=">Sequence_ID&#10;MKTIIALSYIFCLVFADYKDDDDKMGAAASIQTGERGRS...&#10;&#10;Accepted formats: FASTA (single-letter AA codes) or raw sequence"></textarea>
+        <div class="seq-meta" id="seq-meta">No sequence entered</div>
+      </div>
+      <div id="inp-upload" style="display:none;">
+        <div class="dropzone" id="dropzone" onclick="document.getElementById('file-inp').click()" ondrop="handleDrop(event)" ondragover="event.preventDefault()">
+          <div class="dz-icon">⬆</div>
+          <div class="dz-text">Drop FASTA or PDB file here</div>
+          <div class="dz-sub">or click to browse — .fasta .fa .pdb .txt</div>
+        </div>
+        <input type="file" id="file-inp" accept=".fasta,.fa,.pdb,.txt" style="display:none" onchange="handleFile(this)">
+        <div id="file-name" class="file-name"></div>
+      </div>
+      <button class="btn-primary" onclick="analyze()" id="analyze-btn">
+        <span id="btn-text">Run Analysis</span>
+        <span id="btn-spinner" style="display:none" class="spinner"></span>
+      </button>
+    </div>
+    <div class="panel tips-panel">
+      <div class="panel-header"><h2>Quick Tips</h2></div>
+      <div class="tip-list">
+        <div class="tip"><span class="tip-icon">◆</span><div><strong>FASTA Format</strong><p>Start with >header line, followed by single-letter amino acid codes.</p></div></div>
+        <div class="tip"><span class="tip-icon">◆</span><div><strong>PDB Files</strong><p>Upload crystallography PDB files. Tool extracts Cα atoms automatically.</p></div></div>
+        <div class="tip"><span class="tip-icon">◆</span><div><strong>Minimum Length</strong><p>Best predictions at 50+ amino acids. Under 20 may be unreliable.</p></div></div>
+        <div class="tip"><span class="tip-icon">◆</span><div><strong>BLAST Search</strong><p>After analysis, run BLAST to find similar proteins in UniProtKB.</p></div></div>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <div id="tab-history" style="display:none;">
+    <div class="panel">
+      <div class="panel-header"><h2>Recent Analyses</h2><button class="btn-ghost btn-sm" onclick="loadHistory()">Refresh</button></div>
+      <div id="history-list" class="history-list">Loading...</div>
+    </div>
+  </div>
+
+  <div id="results" style="display:none;">
+    <div class="results-header">
+      <h2>Analysis Results</h2>
+      <div class="results-actions">
+        <button class="btn-ghost" onclick="runBlast()">⚡ BLAST Search</button>
+        <button class="btn-primary btn-sm" id="download-btn" onclick="downloadReport()">↓ Download PDF Report</button>
+      </div>
+    </div>
+
+    <div class="cards-row">
+      <div class="card card-highlight">
+        <div class="card-label">Predicted Family</div>
+        <div class="card-value" id="res-family">—</div>
+        <div class="card-sub" id="res-confidence">—</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Length</div>
+        <div class="card-value" id="res-length">—</div>
+        <div class="card-sub">amino acids</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Mol. Weight</div>
+        <div class="card-value" id="res-mw">—</div>
+        <div class="card-sub">Daltons</div>
+      </div>
+      <div class="card">
+        <div class="card-label">pI</div>
+        <div class="card-value" id="res-pi">—</div>
+        <div class="card-sub">isoelectric point</div>
+      </div>
+      <div class="card">
+        <div class="card-label">GRAVY</div>
+        <div class="card-value" id="res-gravy">—</div>
+        <div class="card-sub">hydrophobicity</div>
+      </div>
+    </div>
+
+    <div class="rtab-bar">
+      <button class="rtab active" onclick="showRTab('overview', this)">Overview</button>
+      <button class="rtab" onclick="showRTab('structure', this)">Structure</button>
+      <button class="rtab" onclick="showRTab('motifs', this)">Motifs & Sites</button>
+      <button class="rtab" onclick="showRTab('ligands', this)">Ligands</button>
+      <button class="rtab" onclick="showRTab('blast-results', this)">BLAST</button>
+    </div>
+
+    <div id="rtab-overview" class="rtab-content">
+      <div class="two-col">
+        <div class="panel"><div class="panel-header"><h3>Family Probability</h3></div><canvas id="family-chart" height="220"></canvas></div>
+        <div class="panel"><div class="panel-header"><h3>Secondary Structure</h3></div><canvas id="ss-chart" height="220"></canvas><div class="ss-legend" id="ss-legend"></div></div>
+      </div>
+      <div class="two-col">
+        <div class="panel"><div class="panel-header"><h3>Physicochemical Properties</h3></div><div class="props-grid" id="props-grid"></div></div>
+        <div class="panel"><div class="panel-header"><h3>Function Annotation</h3></div><div id="func-annotation"></div></div>
+      </div>
+    </div>
+
+    <div id="rtab-structure" class="rtab-content" style="display:none;">
+      <div class="two-col">
+        <div class="panel"><div class="panel-header"><h3>Hydrophobicity Profile</h3><span class="panel-sub">Kyte-Doolittle, window=9</span></div><canvas id="hydro-chart" height="200"></canvas></div>
+        <div class="panel"><div class="panel-header"><h3>Amino Acid Composition</h3></div><canvas id="comp-chart" height="200"></canvas></div>
+      </div>
+      <div class="panel"><div class="panel-header"><h3>Predicted Transmembrane Regions</h3></div><div id="tm-regions"></div></div>
+      <div class="panel">
+        <div class="panel-header"><h3>3D Structure Viewer</h3><span class="panel-sub">Requires PDB file</span></div>
+        <div id="structure-viewer">
+          <div class="viewer-placeholder">
+            <div class="vp-icon">⬡</div>
+            <div class="vp-text">Schematic backbone visualization</div>
+            <div class="vp-sub">Upload a PDB file for real 3D structure</div>
+            <div class="vp-mock"><canvas id="mock-3d" width="600" height="280"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="rtab-motifs" class="rtab-content" style="display:none;">
+      <div class="two-col">
+        <div class="panel"><div class="panel-header"><h3>Detected Motifs</h3></div><div id="motifs-list"></div></div>
+        <div class="panel"><div class="panel-header"><h3>Active Sites & Key Residues</h3></div><div id="active-sites-list"></div></div>
+      </div>
+      <div class="panel"><div class="panel-header"><h3>Sequence Map</h3></div><div id="seq-map" class="seq-map"></div></div>
+    </div>
+
+    <div id="rtab-ligands" class="rtab-content" style="display:none;">
+      <div class="panel"><div class="panel-header"><h3>Predicted Ligand Interactions</h3></div><div id="ligands-list"></div></div>
+    </div>
+
+    <div id="rtab-blast-results" class="rtab-content" style="display:none;">
+      <div class="panel"><div class="panel-header"><h3>BLAST Results</h3><span id="blast-meta" class="panel-sub"></span></div><div id="blast-table"></div></div>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <span>ProteinIQ &copy; 2024 — AI-Powered Protein Analysis</span>
+    <span>Built with Python · Flask · Biopython · Scikit-learn</span>
+    <span>For research purposes only</span>
+  </div>
+</footer>
+<script src="/static/js/main.js"></script>
+</body>
+</html>
+
